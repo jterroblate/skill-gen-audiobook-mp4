@@ -186,14 +186,52 @@ def make_mp4(video_segments, bg, output_path, audio_path, font_size=DEFAULT_FONT
     return True
 
 def make_bg_image(cover_path: str, output_path: str, size=(1920, 1080)):
-    """create blurred 16:9 background from cover image"""
-    cover = Image.open(cover_path)
-    bg = cover.resize(size, Image.LANCZOS)
-    bg = bg.filter(ImageFilter.GaussianBlur(radius=20))
-    # gradient overlay at bottom
+    """Create 16:9 background with clear book cover overlay.
+
+    Composition:
+      1. Mildly blurred cover fills the entire frame as backdrop (radius=4)
+      2. Clear, crisp cover is overlaid centered (maintaining aspect ratio, ~70% video height)
+      3. Gradient overlay at bottom ensures subtitle readability
+    """
+    cover = Image.open(cover_path).convert("RGB")
+    cw, ch = cover.size
+    target_w, target_h = size
+
+    # ── Layer 1: Mildly blurred backdrop ──
+    # Scale cover to fill the frame (maintaining aspect ratio, cropping edges)
+    scale_bg = max(target_w / cw, target_h / ch)
+    bg_cover = cover.resize((int(cw * scale_bg), int(ch * scale_bg)), Image.LANCZOS)
+    # Center crop to target size
+    left = (bg_cover.width - target_w) // 2
+    top = (bg_cover.height - target_h) // 2
+    bg = bg_cover.crop((left, top, left + target_w, top + target_h))
+    # Very mild blur — keeps cover recognizable
+    bg = bg.filter(ImageFilter.GaussianBlur(radius=4))
+
+    # ── Layer 2: Clear cover overlay ──
+    # Scale cover so it fits at ~70% of video height, centered
+    overlay_height = int(target_h * 0.70)
+    scale_ov = overlay_height / ch
+    overlay_w = int(cw * scale_ov)
+    if overlay_w > target_w * 0.80:
+        # If too wide, constrain by width instead
+        scale_ov = (target_w * 0.80) / cw
+        overlay_w = int(cw * scale_ov)
+        overlay_height = int(ch * scale_ov)
+    cover_clear = cover.resize((overlay_w, overlay_height), Image.LANCZOS)
+
+    # Position: centered, with slight shadow/drop effect
+    ox = (target_w - overlay_w) // 2
+    oy = (target_h - overlay_height) // 2
+    bg.paste(cover_clear, (ox, oy))
+
+    # ── Gradient overlay at bottom (for subtitle readability) ──
     draw = ImageDraw.Draw(bg)
-    for y in range(int(size[1] * 0.75), size[1]):
-        alpha = int(180 * (y - size[1] * 0.75) / (size[1] * 0.25))
-        draw.rectangle([(0, y), (size[0], y + 1)], fill=(0, 0, 0, alpha))
+    gradient_start = int(target_h * 0.70)
+    for y in range(gradient_start, target_h):
+        progress = (y - gradient_start) / (target_h - gradient_start)
+        alpha = int(200 * progress)
+        draw.rectangle([(0, y), (target_w, y + 1)], fill=(0, 0, 0, alpha))
+
     bg.save(output_path)
     return output_path

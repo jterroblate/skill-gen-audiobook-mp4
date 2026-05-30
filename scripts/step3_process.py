@@ -79,7 +79,7 @@ def quality_check(sub_entries, audio_dur, video_segs, output_path):
         if len(t) > MAX_CHARS:
             failures.append(f"G1: Entry [{s:.1f}s-{e:.1f}s] has {len(t)} chars (max {MAX_CHARS})")
     
-    min_expected = max(5, int(audio_dur / 18))
+    min_expected = max(1, int(audio_dur / 18))  # allow short tracks (title cards)
     if len(sub_entries) < min_expected:
         failures.append(f"G3: Only {len(sub_entries)} entries (expected >= {min_expected})")
     

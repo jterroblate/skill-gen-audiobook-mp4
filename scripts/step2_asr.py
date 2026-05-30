@@ -8,10 +8,17 @@ Output: {tmpdir}/ch{nn}_asr.json
 """
 import json, os, sys, subprocess
 
+def get_device():
+    import torch
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
 def transcribe(audio_path, model_name="tiny", language="en"):
     import whisper
-    print(f"  Loading whisper model '{model_name}'...")
-    model = whisper.load_model(model_name)
+    device = get_device()
+    print(f"  Loading whisper model '{model_name}' (device={device})...")
+    model = whisper.load_model(model_name, device=device)
     print(f"  Transcribing {os.path.basename(audio_path)}...")
     result = model.transcribe(audio_path, word_timestamps=True, language=language)
 
